@@ -32,85 +32,84 @@ import {
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CartesianChart, Bar, Line, useChartPressState } from 'victory-native';
-import { Circle, useFont } from '@shopify/react-native-skia';
 
 const { width, height } = Dimensions.get('window');
 
 const PlaceView = () => {
   const params = useLocalSearchParams();
+  
+  // Parse the unified structure data from params
+  const structureData = params.structureData 
+    ? JSON.parse(params.structureData as string)
+    : {
+        // Default data structure
+        id: '1',
+        buildingName: 'Metro Station Block A',
+        location: 'Connaught Place, Delhi',
+        coordinates: { latitude: 28.6139, longitude: 77.2090 },
+        riskLevel: 'HIGH RISK',
+        riskScore: 82,
+        trend: 'up',
+        status: 'Needs Inspection',
+        lastInspection: '2024-01-15',
+        nextInspection: '2024-02-15',
+        priority: 1,
+        crackDetails: {
+          width: '3.2mm',
+          type: 'Structural Crack',
+          depth: '45mm',
+          length: '2.3m',
+          severity: 'Severe',
+          detectionDate: '2024-01-10'
+        },
+        color: '#FFEBEE',
+        textColor: '#C62828',
+        markerData: {
+          risk: 'high',
+          name: 'Connaught Place Metro Pillar - 8'
+        },
+        analytics: {
+          severityHistory: [
+            { month: 'Jan 23', value: 45 },
+            { month: 'Feb 23', value: 48 },
+            { month: 'Mar 23', value: 52 },
+            { month: 'Apr 23', value: 55 },
+            { month: 'Aug 23', value: 68 },
+            { month: 'Sep 23', value: 70 },
+            { month: 'Oct 23', value: 72 },
+            { month: 'Nov 23', value: 75 },
+            { month: 'Dec 23', value: 78 },
+            { month: 'Jan 24', value: 82 },
+          ],
+          riskDistribution: [
+            { risk: 'Critical', value: 1, color: '#8B0000' },
+            { risk: 'High', value: 3, color: '#C62828' },
+            { risk: 'Medium', value: 4, color: '#EF6C00' },
+            { risk: 'Low', value: 6, color: '#2E7D32' },
+            { risk: 'Safe', value: 5, color: '#4CAF50' },
+          ],
+          monthlyData: [
+            { day: 'Jan', inspections: 4, issues: 3 },
+            { day: 'Feb', inspections: 12, issues: 5 },
+            { day: 'Mar', inspections: 10, issues: 4 },
+            { day: 'Apr', inspections: 15, issues: 7 },
+            { day: 'May', inspections: 9, issues: 2 },
+            { day: 'Jun', inspections: 5, issues: 1 },
+            { day: 'Jul', inspections: 3, issues: 0 },
+          ]
+        },
+        recommendation: 'Immediate structural inspection required. Temporary support installation recommended within 48 hours.',
+        urgency: 'Immediate',
+        teamAssigned: null
+      };
 
-  // Parse received params with defaults
-  const buildingData = {
-    id: params.id || '1',
-    buildingName: params.buildingName || 'Metro Station Block A',
-    location: params.location || 'Connaught Place, Delhi',
-    riskLevel: params.riskLevel || 'HIGH RISK',
-    status: params.status || 'Needs Inspection',
-    lastInspection: params.lastInspection || '2024-01-15',
-    priority: params.priority || '1',
-    trend: params.trend || 'up',
-    color: params.color || '#FFEBEE',
-    textColor: params.textColor || '#C62828',
-  };
-
-  // Crack data
-  const crackData = {
-    width: '3.2mm',
-    type: 'Structural Crack',
-    depth: '45mm',
-    length: '2.3m',
-    severity: 'Severe',
-    detectionDate: '2024-01-10',
-  };
-
-  // Risk score (0-100 scale)
-  const riskScore = 82;
-
-  // Update the chart data with more realistic, fluctuating values
-  const severityHistory = [
-    { month: 'Jan 23', value: 45 },
-    { month: 'Feb 23', value: 48 },
-    { month: 'Mar 23', value: 52 },
-    { month: 'Apr 23', value: 55 },
-    { month: 'Aug 23', value: 68 },
-    { month: 'Sep 23', value: 70 },
-    { month: 'Oct 23', value: 72 },
-    { month: 'Nov 23', value: 75 },
-    { month: 'Dec 23', value: 78 },
-    { month: 'Jan 24', value: 82 },
-  ];
-
-  const trendData = [
-    { week: 'Week 1', score: 78 },
-    { week: 'Week 2', score: 80 },
-    { week: 'Week 3', score: 79 },
-    { week: 'Week 4', score: 82 },
-    { week: 'Week 5', score: 81 },
-    { week: 'Week 6', score: 83 },
-    { week: 'Week 7', score: 85 },
-    { week: 'Week 8', score: 82 },
-  ];
-
-  // Add more detailed risk distribution
-  const riskDistribution = [
-    { risk: 'Critical', value: 1, color: '#8B0000' },
-    { risk: 'High', value: 3, color: '#C62828' },
-    { risk: 'Medium', value: 4, color: '#EF6C00' },
-    { risk: 'Low', value: 6, color: '#2E7D32' },
-    { risk: 'Safe', value: 5, color: '#4CAF50' },
-  ];
-
-  // Add monthly inspection data with fluctuations
-  const monthlyData = [
-    { day: 'Jan', inspections: 4, issues: 3 },
-    { day: 'Feb', inspections: 12, issues: 5 },
-    { day: 'Mar', inspections: 10, issues: 4 },
-    { day: 'Apr', inspections: 15, issues: 7 },
-    { day: 'May', inspections: 9, issues: 2 },
-    { day: 'Jun', inspections: 5, issues: 1 },
-    { day: 'Jul', inspections: 3, issues: 0 },
-  ];
+  // Use the unified data directly
+  const buildingData = structureData;
+  const crackData = structureData.crackDetails;
+  const riskScore = structureData.riskScore;
+  const severityHistory = structureData.analytics.severityHistory;
+  const riskDistribution = structureData.analytics.riskDistribution;
+  const monthlyData = structureData.analytics.monthlyData;
 
   const [modalVisible, setModalVisible] = useState(false);
   const [priority, setPriority] = useState('Medium');
@@ -155,13 +154,11 @@ const PlaceView = () => {
   };
 
   const handleSubmitTask = () => {
-    // Here you would typically make an API call
     Alert.alert(
       'Task Assigned',
       `Maintenance task has been assigned to ${teamName || 'selected team'} with ${priority} priority.`,
       [{ text: 'OK', onPress: () => setModalVisible(false) }]
     );
-    // Reset form
     setTeamName('');
     setPriority('Medium');
     setDeadline('');
@@ -169,29 +166,11 @@ const PlaceView = () => {
   };
 
   const getRecommendation = () => {
-    switch (buildingData.riskLevel) {
-      case 'HIGH RISK':
-        return 'Immediate structural inspection required. Temporary support installation recommended within 48 hours.';
-      case 'MEDIUM RISK':
-        return 'Schedule detailed inspection within 7 days. Monitor crack width weekly.';
-      case 'LOW RISK':
-        return 'Routine maintenance scheduled. Next inspection in 3 months.';
-      default:
-        return 'No immediate action required.';
-    }
+    return buildingData.recommendation || 'No recommendation available';
   };
 
   const getUrgency = () => {
-    switch (buildingData.riskLevel) {
-      case 'HIGH RISK':
-        return 'Immediate';
-      case 'MEDIUM RISK':
-        return 'Within 7 days';
-      case 'LOW RISK':
-        return 'Within 30 days';
-      default:
-        return 'Scheduled';
-    }
+    return buildingData.urgency || 'Scheduled';
   };
 
   const renderRiskScoreMeter = () => {
@@ -364,24 +343,21 @@ const PlaceView = () => {
           </View>
 
           {/* Crack Severity History */}
-          {/* Crack Severity History */}
           <View style={styles.chartCard}>
             <View style={styles.chartHeader}>
               <TrendingUp size={20} color="#5D4037" />
-              <Text style={styles.chartTitle}>Crack Severity Trend (13 Months)</Text>
+              <Text style={styles.chartTitle}>Crack Severity Trend ({severityHistory.length} Months)</Text>
             </View>
             <View style={styles.chartContainer}>
               <View style={styles.chartPlaceholder}>
                 <View style={styles.chartBars}>
                   {severityHistory.map((item, index) => {
-                    // Calculate height based on value (scale to fit)
                     const barHeight = item.value * 1.2;
-                    // Alternate colors for visual interest
                     const barColor = index === severityHistory.length - 1
-                      ? '#C62828'  // Current month - red
+                      ? '#C62828'
                       : index % 3 === 0
-                        ? '#8B7355'  // Every 3rd bar - brown
-                        : '#A1887F'; // Others - lighter brown
+                        ? '#8B7355'
+                        : '#A1887F';
 
                     return (
                       <View key={index} style={styles.chartBarContainer}>
@@ -414,65 +390,12 @@ const PlaceView = () => {
                 </View>
               </View>
               <View style={styles.chartStats}>
-                {/* <Text style={styles.chartStat}>
-        <Text style={styles.chartStatValue}>+37</Text> points increase in 1 year
-      </Text> */}
                 <Text style={styles.chartStat}>
                   Avg monthly increase: <Text style={styles.chartStatValue}>+2.8</Text> points
                 </Text>
               </View>
             </View>
           </View>
-
-          {/* System-Wide Risk Distribution */}
-          {/* <View style={styles.chartCard}>
-            <View style={styles.chartHeader}>
-              <PieChart size={20} color="#5D4037" />
-              <Text style={styles.chartTitle}>System Risk Distribution (19 Structures)</Text>
-            </View>
-            <View style={styles.chartContainer}>
-              <View style={styles.pieChartContainer}>
-                <View style={styles.pieChart}>
-                  {riskDistribution.map((item, index, array) => {
-                    const total = array.reduce((sum, curr) => sum + curr.value, 0);
-                    const percentage = (item.value / total) * 100;
-                    const sliceSize = percentage * 3.6;
-
-                    // Create pie slices with proper rotation
-                    const startAngle = index === 0 ? 0 :
-                      riskDistribution.slice(0, index).reduce((sum, curr) => sum + (curr.value / total) * 360, 0);
-
-                    return (
-                      <View
-                        key={index}
-                        style={[
-                          styles.pieSlice,
-                          {
-                            backgroundColor: item.color,
-                            opacity: 0.9 - (index * 0.1),
-                            transform: [
-                              { rotate: `${startAngle}deg` },
-                              { scale: 0.9 + (percentage / 200) }
-                            ],
-                          }
-                        ]}
-                      />
-                    );
-                  })}
-                </View>
-                <View style={styles.pieLegend}>
-                  {riskDistribution.map((item, index) => (
-                    <View key={index} style={styles.legendItem}>
-                      <View style={[styles.legendDot, { backgroundColor: item.color }]} />
-                      <Text style={styles.legendText}>
-                        {item.risk}: {item.value} ({Math.round((item.value / 19) * 100)}%)
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            </View>
-          </View> */}
 
           {/* Weekly Inspection Activity */}
           <View style={styles.chartCard}>
@@ -606,6 +529,7 @@ const PlaceView = () => {
   );
 };
 
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -671,12 +595,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: 20,
-    gap: 8,
+    gap: 16,
   },
   cardTitleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-
     flex: 1,
 
   },

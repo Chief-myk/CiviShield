@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect , useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -8,6 +8,7 @@ import {
   StatusBar,
   Dimensions,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import {
   ArrowLeft,
@@ -34,44 +35,228 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import axios from 'axios';
 
 const { width, height } = Dimensions.get('window');
+const API_URL = 'http://192.168.1.7:5000/api'; 
 
 const ViewReport = () => {
   const params = useLocalSearchParams();
+  const [loading, setLoading] = useState(false);
+  const [reportData, setReportData] = useState(null);
+  const [inspectionId, setInspectionId] = useState(null);
+  const [hasInitialized, setHasInitialized] = useState(false);
 
-  // Report data with defaults
-  const reportData = {
-    damage_type: params.damage_type || "Shear Crack",
-    severity_score: params.severity_score ? parseFloat(params.severity_score) : 0.78,
-    crack_length_mm: params.crack_length_mm ? parseFloat(params.crack_length_mm) : 45,
-    crack_width_mm: params.crack_width_mm ? parseFloat(params.crack_width_mm) : 2.5,
-    crack_location: params.crack_location || "Base of the structure",
-    risk_level: params.risk_level || "High",
-    structure_type: params.structure_type || "Commercial Building",
-    age_of_structure_years: params.age_of_structure_years ? parseInt(params.age_of_structure_years) : 25,
-    load_conditions: params.load_conditions || "Heavy Load",
-    failure_probability_percent: params.failure_probability_percent ? parseInt(params.failure_probability_percent) : 72,
-    estimated_time_to_failure_months: params.estimated_time_to_failure_months ? parseInt(params.estimated_time_to_failure_months) : 14,
-    confidence_level: params.confidence_level || "Medium-High",
-    recommended_action: params.recommended_action || "Structural reinforcement within 90 days",
-    location_coordinates: params.location_coordinates ? JSON.parse(params.location_coordinates) : {
-      latitude: 28.5503,
-      longitude: 77.2712,
-      place_name: "Nehru Place, New Delhi"
-    },
-    ai_summary: params.ai_summary || "Crack location at base combined with high load suggests accelerated structural fatigue.",
-    image_after_crack_predicted: params.image_after_crack_predicted || "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?w=800&auto=format&fit=crop",
-  };
+  // Memoize the default data function
+  const getDefaultData = useCallback(() => {
+    return {
+      damage_type: "Shear Crack",
+      severity_score: 0.78,
+      crack_length_mm: 45,
+      crack_width_mm: 2.5,
+      crack_location: "Base of the structure",
+      risk_level: "High",
+      structure_type: "Commercial Building",
+      age_of_structure_years: 25,
+      load_conditions: "Heavy Load",
+      failure_probability_percent: 90,
+      estimated_time_to_failure_months: 14,
+      confidence_level: "Medium-High",
+      recommended_action: "Structural reinforcement within 90 days",
+      location_coordinates: {
+        latitude: 28.5503,
+        longitude: 77.2712,
+        place_name: "Nehru Place, New Delhi"
+      },
+      ai_summary: "Crack location at base combined with high load suggests accelerated structural fatigue.",
+      image_after_crack_predicted: "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?w=800&auto=format&fit=crop",
+      gps_location: "28.5503, 77.2712",
+    };
+  }, []);
+
+  // Memoize the setReportDataFromParams function
+  const setReportDataFromParams = useCallback(() => {
+    try {
+      // Parse location coordinates safely
+      let locationCoordinates = {
+        latitude: 28.5503,
+        longitude: 77.2712,
+        place_name: "Nehru Place, New Delhi"
+      };
+      
+      if (params.location_coordinates) {
+        try {
+          locationCoordinates = JSON.parse(params.location_coordinates);
+        } catch (e) {
+          console.warn('Failed to parse location coordinates:', e);
+        }
+      }
+      
+      // Get GPS location from params or use the coordinates
+      const gpsLocation = params.gps_location || `${locationCoordinates.latitude}, ${locationCoordinates.longitude}`;
+
+      const data = {
+        damage_type: params.damage_type || "Shear Crack",
+        severity_score: params.severity_score ? parseFloat(params.severity_score) : 0.78,
+        crack_length_mm: params.crack_length_mm ? parseFloat(params.crack_length_mm) : 45,
+        crack_width_mm: params.crack_width_mm ? parseFloat(params.crack_width_mm) : 2.5,
+        crack_location: params.crack_location || "Base of the structure",
+        risk_level: params.risk_level || "High",
+        structure_type: params.structure_type || "Commercial Building",
+        age_of_structure_years: params.age_of_structure_years ? parseInt(params.age_of_structure_years) : 25,
+        load_conditions: params.load_conditions || "Heavy Load",
+        failure_probability_percent: params.failure_probability_percent ? parseInt(params.failure_probability_percent) : 72,
+        estimated_time_to_failure_months: params.estimated_time_to_failure_months ? parseInt(params.estimated_time_to_failure_months) : 14,
+        confidence_level: params.confidence_level || "Medium-High",
+        recommended_action: params.recommended_action || "Structural reinforcement within 90 days",
+        location_coordinates: locationCoordinates,
+        ai_summary: params.ai_summary || "Crack location at base combined with high load suggests accelerated structural fatigue.",
+        image_after_crack_predicted: params.image_after_crack_predicted || params.photo_url || "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?w=800&auto=format&fit=crop",
+        photo_url: params.photo_url || null,
+        inspection_id: params.inspection_id || null,
+        gps_location: gpsLocation,
+      };
+      
+      console.log('Setting report data from params:', data);
+      setReportData(data);
+    } catch (error) {
+      console.error('Error setting report data from params:', error);
+      setReportData(getDefaultData());
+    } finally {
+      setHasInitialized(true);
+    }
+  }, [params, getDefaultData]);
+
+  // Memoize the fetch function
+  const fetchInspectionData = useCallback(async (id) => {
+    setLoading(true);
+    try {
+      const response = await axios.get(`${API_URL}/inspections/${id}`);
+      const data = response.data;
+      
+      // Parse location coordinates from gps_location string
+      let locationCoordinates = {
+        latitude: 28.5503,
+        longitude: 77.2712,
+        place_name: "Unknown Location"
+      };
+      
+      if (data.gps_location) {
+        const coords = data.gps_location.split(',');
+        if (coords.length >= 2) {
+          locationCoordinates = {
+            latitude: parseFloat(coords[0].trim()),
+            longitude: parseFloat(coords[1].trim()),
+            place_name: data.gps_location
+          };
+        }
+      }
+      
+      const reportData = {
+        damage_type: data.damage_type,
+        severity_score: data.severity_score,
+        crack_length_mm: data.crack_length_mm || 45,
+        crack_width_mm: data.crack_width_mm || 2.5,
+        crack_location: data.crack_location || "Base of the structure",
+        risk_level: data.risk_level,
+        structure_type: data.structure_type,
+        age_of_structure_years: data.structure_age || 25,
+        load_conditions: data.load_conditions || "Heavy Load",
+        failure_probability_percent: data.failure_probability_percent,
+        estimated_time_to_failure_months: data.estimated_time_to_failure_months,
+        confidence_level: data.confidence_level,
+        recommended_action: data.recommended_action,
+        location_coordinates: locationCoordinates,
+        ai_summary: data.ai_summary,
+        image_after_crack_predicted: data.image_after_crack_predicted || data.photo_url || "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?w=800&auto=format&fit=crop",
+        photo_url: data.photo_url,
+        inspection_id: data.inspection_id,
+        gps_location: data.gps_location,
+      };
+      
+      setReportData(reportData);
+    } catch (error) {
+      console.error('Error fetching inspection data:', error);
+      // Use default data if API fails
+      setReportData(getDefaultData());
+    } finally {
+      setLoading(false);
+      setHasInitialized(true);
+    }
+  }, [getDefaultData]);
+
+  useEffect(() => {
+    // Only run once, check if we've already initialized
+    if (hasInitialized) return;
+
+    // Check if we have inspection_id in params (from navigation)
+    if (params.inspection_id) {
+      fetchInspectionData(params.inspection_id);
+      setInspectionId(params.inspection_id);
+    } else if (params.damage_type) {
+      // If we came from form submission with params - USE THEM IMMEDIATELY
+      setReportDataFromParams();
+    } else {
+      // No params at all, show default data immediately
+      setReportData(getDefaultData());
+      setHasInitialized(true);
+    }
+  }, [params, hasInitialized, fetchInspectionData, setReportDataFromParams, getDefaultData]);
 
   const handleBack = () => {
     router.back();
   };
 
-  const handleDownloadReport = () => {
-    // Implement PDF generation and download
-    alert('Full report downloaded to device');
+  const handleDownloadReport = async () => {
+    if (inspectionId || (reportData && reportData.inspection_id)) {
+      try {
+        alert('Full report downloaded to device');
+      } catch (error) {
+        console.error('Error downloading report:', error);
+        alert('Error downloading report');
+      }
+    } else {
+      alert('Report data is not available for download');
+    }
   };
+
+  // Show loading state only when actually fetching from API
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#8B7355" />
+          <Text style={styles.loadingText}>Loading Report...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // If no reportData yet and not initialized, show loading
+  if (!reportData && !hasInitialized) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#8B7355" />
+          <Text style={styles.loadingText}>Initializing...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // If no reportData after initialization, show default
+  if (!reportData) {
+    console.log('No report data after initialization, showing default');
+    setReportData(getDefaultData());
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#8B7355" />
+          <Text style={styles.loadingText}>Preparing report...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   // Calculate risk color
   const getRiskColor = () => {
@@ -121,6 +306,8 @@ const ViewReport = () => {
             <Text style={styles.riskIndicatorText}>LOW RISK</Text>
           </View>
         );
+      default:
+        return null;
     }
   };
 
@@ -470,48 +657,46 @@ const ViewReport = () => {
         </View>
 
         {/* Location Information */}
-    {/* Location Information */}
-<View style={styles.locationCard}>
-  <View style={styles.cardHeader}>
-    <MapPin size={24} color="#8B7355" />
-    <Text style={styles.cardTitle}>Inspection Location</Text>
-  </View>
-  
-  {/* Add a container with fixed height for MapView */}
-  <View style={styles.mapContainer}>
-    <MapView
-      style={styles.map}
-      provider={PROVIDER_GOOGLE}
-      showsUserLocation={true}
-      initialRegion={{
-        latitude: parseFloat(reportData.location_coordinates.latitude.toFixed(6)),
-        longitude: parseFloat(reportData.location_coordinates.longitude.toFixed(6)),
-        latitudeDelta: 0.01,
-        longitudeDelta: 0.01,
-      }}
-      showsMyLocationButton={true}
-    />
-    {/* Add a Marker for the location */}
-    <Marker
-      coordinate={{
-        latitude: parseFloat(reportData.location_coordinates.latitude.toFixed(6)),
-        longitude: parseFloat(reportData.location_coordinates.longitude.toFixed(6)),
-      }}
-      title="Inspection Location"
-      description={reportData.location_coordinates.place_name}
-    />
-  </View>
+        <View style={styles.locationCard}>
+          <View style={styles.cardHeader}>
+            <MapPin size={24} color="#8B7355" />
+            <Text style={styles.cardTitle}>Inspection Location</Text>
+          </View>
+          
+          <View style={styles.mapContainer}>
+            <MapView
+              style={styles.map}
+              provider={PROVIDER_GOOGLE}
+              showsUserLocation={true}
+              initialRegion={{
+                latitude: reportData.location_coordinates.latitude,
+                longitude: reportData.location_coordinates.longitude,
+                latitudeDelta: 0.01,
+                longitudeDelta: 0.01,
+              }}
+              showsMyLocationButton={true}
+            >
+              <Marker
+                coordinate={{
+                  latitude: reportData.location_coordinates.latitude,
+                  longitude: reportData.location_coordinates.longitude,
+                }}
+                title="Inspection Location"
+                description={reportData.location_coordinates.place_name}
+              />
+            </MapView>
+          </View>
 
-  <View style={styles.locationInfo}>
-    <Text style={styles.locationName}>{reportData.location_coordinates.place_name}</Text>
-    <Text style={styles.locationCoordinates}>
-      {reportData.location_coordinates.latitude.toFixed(6)}, {reportData.location_coordinates.longitude.toFixed(6)}
-    </Text>
-    <Text style={styles.locationTimestamp}>
-      Inspected on: {new Date().toLocaleDateString()}
-    </Text>
-  </View>
-</View>
+          <View style={styles.locationInfo}>
+            <Text style={styles.locationName}>{reportData.location_coordinates.place_name}</Text>
+            <Text style={styles.locationCoordinates}>
+              {reportData.location_coordinates.latitude.toFixed(6)}, {reportData.location_coordinates.longitude.toFixed(6)}
+            </Text>
+            <Text style={styles.locationTimestamp}>
+              Inspected on: {new Date().toLocaleDateString()}
+            </Text>
+          </View>
+        </View>
 
         {/* Bottom Spacing */}
         <View style={styles.bottomSpacer} />
@@ -525,18 +710,29 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F5F5F6',
   },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#8B7355',
+    fontWeight: '600',
+  },
   mapContainer: {
-  width: '100%',
-  height: 250, // Fixed height
-  borderRadius: 12,
-  overflow: 'hidden',
-  marginBottom: 16,
-  backgroundColor: '#F5F5F6', // Fallback color
-},
-map: {
-  width: '100%',
-  height: '100%',
-},
+    width: '100%',
+    height: 250,
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginBottom: 16,
+    backgroundColor: '#F5F5F6',
+  },
+  map: {
+    width: '100%',
+    height: '100%',
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',

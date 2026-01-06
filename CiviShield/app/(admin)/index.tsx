@@ -39,224 +39,304 @@ const index = () => {
   const [showMapModal, setShowMapModal] = useState(false);
   const [notificationsVisible, setNotificationsVisible] = useState(false);
 
-
-  // Data for monitored structures - updated with more fields
-  const structuresData = [
+  // Consolidated data - single source of truth
+  const unifiedStructuresData = [
     {
       id: '1',
       buildingName: 'Metro Station Block A',
       location: 'Connaught Place, Delhi',
+      coordinates: { latitude: 28.6139, longitude: 77.2090 },
       riskLevel: 'HIGH RISK',
+      riskScore: 82,
       trend: 'up',
       status: 'Needs Inspection',
       lastInspection: '2024-01-15',
+      nextInspection: '2024-02-15',
       priority: 1,
+      crackDetails: {
+        width: '3.2mm',
+        type: 'Structural Crack',
+        depth: '45mm',
+        length: '2.3m',
+        severity: 'Severe',
+        detectionDate: '2024-01-10'
+      },
       color: '#FFEBEE',
-      textColor: '#C62828'
+      textColor: '#C62828',
+      markerData: {
+        risk: 'high',
+        name: 'Connaught Place Metro Pillar - 8'
+      },
+      analytics: {
+        severityHistory: [
+          { month: 'Jan 23', value: 45 },
+          { month: 'Feb 23', value: 48 },
+          { month: 'Mar 23', value: 52 },
+          { month: 'Apr 23', value: 55 },
+          { month: 'Aug 23', value: 68 },
+          { month: 'Sep 23', value: 70 },
+          { month: 'Oct 23', value: 72 },
+          { month: 'Nov 23', value: 75 },
+          { month: 'Dec 23', value: 78 },
+          { month: 'Jan 24', value: 82 },
+        ],
+        riskDistribution: [
+          { risk: 'Critical', value: 1, color: '#8B0000' },
+          { risk: 'High', value: 3, color: '#C62828' },
+          { risk: 'Medium', value: 4, color: '#EF6C00' },
+          { risk: 'Low', value: 6, color: '#2E7D32' },
+          { risk: 'Safe', value: 5, color: '#4CAF50' },
+        ],
+        monthlyData: [
+          { day: 'Jan', inspections: 4, issues: 3 },
+          { day: 'Feb', inspections: 12, issues: 5 },
+          { day: 'Mar', inspections: 10, issues: 4 },
+          { day: 'Apr', inspections: 15, issues: 7 },
+          { day: 'May', inspections: 9, issues: 2 },
+          { day: 'Jun', inspections: 5, issues: 1 },
+          { day: 'Jul', inspections: 3, issues: 0 },
+        ]
+      },
+      recommendation: 'Immediate structural inspection required. Temporary support installation recommended within 48 hours.',
+      urgency: 'Immediate',
+      teamAssigned: null
     },
     {
       id: '2',
       buildingName: 'Railway Bridge 42',
       location: 'Yamuna Expressway',
+      coordinates: { latitude: 28.7041, longitude: 77.1025 },
       riskLevel: 'HIGH RISK',
+      riskScore: 78,
       trend: 'up',
       status: 'Needs Inspection',
       lastInspection: '2024-01-10',
+      nextInspection: '2024-02-10',
       priority: 2,
+      crackDetails: {
+        width: '2.8mm',
+        type: 'Shear Crack',
+        depth: '38mm',
+        length: '1.8m',
+        severity: 'High',
+        detectionDate: '2024-01-08'
+      },
       color: '#FFEBEE',
-      textColor: '#C62828'
+      textColor: '#C62828',
+      markerData: {
+        risk: 'high',
+        name: 'Yamuna Express way - Bridge 42 Pillar'
+      },
+      analytics: {
+        severityHistory: [
+          { month: 'Jan 23', value: 40 },
+          { month: 'Feb 23', value: 42 },
+          { month: 'Mar 23', value: 45 },
+          { month: 'Apr 23', value: 48 },
+          { month: 'May 23', value: 52 },
+          { month: 'Jun 23', value: 58 },
+          { month: 'Jul 23', value: 62 },
+          { month: 'Aug 23', value: 65 },
+          { month: 'Sep 23', value: 70 },
+          { month: 'Jan 24', value: 78 },
+        ],
+        riskDistribution: [
+          { risk: 'Critical', value: 1, color: '#8B0000' },
+          { risk: 'High', value: 2, color: '#C62828' },
+          { risk: 'Medium', value: 3, color: '#EF6C00' },
+          { risk: 'Low', value: 5, color: '#2E7D32' },
+          { risk: 'Safe', value: 4, color: '#4CAF50' },
+        ],
+        monthlyData: [
+          { day: 'Jan', inspections: 3, issues: 2 },
+          { day: 'Feb', inspections: 8, issues: 3 },
+          { day: 'Mar', inspections: 6, issues: 2 },
+          { day: 'Apr', inspections: 10, issues: 4 },
+          { day: 'May', inspections: 7, issues: 2 },
+          { day: 'Jun', inspections: 4, issues: 1 },
+          { day: 'Jul', inspections: 2, issues: 0 },
+        ]
+      },
+      recommendation: 'Detailed inspection required. Monitor expansion weekly.',
+      urgency: 'Within 7 days',
+      teamAssigned: 'Bridge Maintenance Team A'
     },
     {
       id: '3',
-      buildingName: 'Municipal Building C-12',
-      location: 'Karol Bagh',
-      riskLevel: 'HIGH RISK',
+      buildingName: 'Flyover Section C',
+      location: 'Outer Ring Road, Delhi',
+      coordinates: { latitude: 28.5355, longitude: 77.3910 },
+      riskLevel: 'MEDIUM RISK',
+      riskScore: 61,
       trend: 'stable',
-      status: 'Monitored',
-      lastInspection: '2024-01-05',
+      status: 'Under Monitoring',
+      lastInspection: '2024-01-20',
+      nextInspection: '2024-03-01',
       priority: 3,
-      color: '#FFEBEE',
-      textColor: '#C62828'
+      crackDetails: {
+        width: '1.6mm',
+        type: 'Flexural Crack',
+        depth: '22mm',
+        length: '1.1m',
+        severity: 'Moderate',
+        detectionDate: '2024-01-18'
+      },
+      color: '#FFF3E0',
+      textColor: '#EF6C00',
+      markerData: {
+        risk: 'medium',
+        name: 'Outer Ring Road Flyover - Section C'
+      },
+      analytics: {
+        severityHistory: [
+          { month: 'Jan 23', value: 30 },
+          { month: 'Apr 23', value: 35 },
+          { month: 'Jul 23', value: 42 },
+          { month: 'Oct 23', value: 55 },
+          { month: 'Jan 24', value: 61 },
+        ],
+        riskDistribution: [
+          { risk: 'Critical', value: 0, color: '#8B0000' },
+          { risk: 'High', value: 1, color: '#C62828' },
+          { risk: 'Medium', value: 5, color: '#EF6C00' },
+          { risk: 'Low', value: 6, color: '#2E7D32' },
+          { risk: 'Safe', value: 8, color: '#4CAF50' },
+        ],
+        monthlyData: [
+          { day: 'Jan', inspections: 6, issues: 2 },
+          { day: 'Feb', inspections: 9, issues: 3 },
+          { day: 'Mar', inspections: 7, issues: 2 },
+          { day: 'Apr', inspections: 11, issues: 4 },
+          { day: 'May', inspections: 8, issues: 1 },
+        ]
+      },
+      recommendation: 'Continue monitoring. No immediate intervention required.',
+      urgency: 'Routine',
+      teamAssigned: 'Road Safety Inspection Unit'
     },
     {
       id: '4',
-      buildingName: 'Flyover Junction 7',
-      location: 'Ring Road South',
-      riskLevel: 'MEDIUM RISK',
+      buildingName: 'Government Hospital Wing B',
+      location: 'AIIMS Campus, Delhi',
+      coordinates: { latitude: 28.5672, longitude: 77.2100 },
+      riskLevel: 'LOW RISK',
+      riskScore: 34,
       trend: 'down',
-      status: 'Monitored',
-      lastInspection: '2023-12-20',
+      status: 'Safe',
+      lastInspection: '2024-01-05',
+      nextInspection: '2024-04-05',
       priority: 4,
-      color: '#FFF3E0',
-      textColor: '#EF6C00'
+      crackDetails: {
+        width: '0.6mm',
+        type: 'Surface Crack',
+        depth: '8mm',
+        length: '0.4m',
+        severity: 'Low',
+        detectionDate: '2024-01-02'
+      },
+      color: '#E8F5E9',
+      textColor: '#2E7D32',
+      markerData: {
+        risk: 'low',
+        name: 'AIIMS Hospital Wing B'
+      },
+      analytics: {
+        severityHistory: [
+          { month: 'Jan 23', value: 50 },
+          { month: 'Apr 23', value: 45 },
+          { month: 'Jul 23', value: 40 },
+          { month: 'Oct 23', value: 36 },
+          { month: 'Jan 24', value: 34 },
+        ],
+        riskDistribution: [
+          { risk: 'Critical', value: 0, color: '#8B0000' },
+          { risk: 'High', value: 0, color: '#C62828' },
+          { risk: 'Medium', value: 1, color: '#EF6C00' },
+          { risk: 'Low', value: 7, color: '#2E7D32' },
+          { risk: 'Safe', value: 12, color: '#4CAF50' },
+        ],
+        monthlyData: [
+          { day: 'Jan', inspections: 2, issues: 0 },
+          { day: 'Feb', inspections: 3, issues: 1 },
+          { day: 'Mar', inspections: 4, issues: 1 },
+        ]
+      },
+      recommendation: 'No action required. Maintain annual inspections.',
+      urgency: 'Low',
+      teamAssigned: 'Civil Maintenance Team'
     },
     {
       id: '5',
-      buildingName: 'Road Underpass NH-8',
-      location: 'Mahipalpur',
-      riskLevel: 'MEDIUM RISK',
-      trend: 'stable',
-      status: 'Monitored',
-      lastInspection: '2023-12-15',
-      priority: 5,
-      color: '#FFF3E0',
-      textColor: '#EF6C00'
-    },
-    {
-      id: '6',
-      buildingName: 'School Building S-23',
-      location: 'Dwarka Sector 10',
-      riskLevel: 'MEDIUM RISK',
-      trend: 'down',
-      status: 'Resolved',
-      lastInspection: '2023-12-10',
-      priority: 6,
-      color: '#FFF3E0',
-      textColor: '#EF6C00'
-    },
-    {
-      id: '7',
-      buildingName: 'Metro Pillar M-156',
-      location: 'Nehru Place',
-      riskLevel: 'LOW RISK',
-      trend: 'stable',
-      status: 'Monitored',
-      lastInspection: '2023-12-05',
-      priority: 7,
-      color: '#E8F5E9',
-      textColor: '#2E7D32'
-    },
-    {
-      id: '8',
-      buildingName: 'Community Center CC-8',
-      location: 'Vasant Kunj',
-      riskLevel: 'LOW RISK',
-      trend: 'stable',
-      status: 'Monitored',
-      lastInspection: '2023-11-30',
-      priority: 8,
-      color: '#E8F5E9',
-      textColor: '#2E7D32'
-    },
-    {
-      id: '9',
-      buildingName: 'Parking Complex P-19',
-      location: 'Saket',
-      riskLevel: 'LOW RISK',
-      trend: 'stable',
-      status: 'Monitored',
-      lastInspection: '2023-11-25',
-      priority: 9,
-      color: '#E8F5E9',
-      textColor: '#2E7D32'
-    },
-    {
-      id: '10',
-      buildingName: 'Parking Complex P-19',
-      location: 'Saket',
-      riskLevel: 'LOW RISK',
-      trend: 'stable',
-      status: 'Monitored',
-      lastInspection: '2023-11-25',
-      priority: 9,
-      color: '#E8F5E9',
-      textColor: '#2E7D32'
-    },
+      buildingName: 'City Water Treatment Plant',
+      location: 'Najafgarh, Delhi',
+      coordinates: { latitude: 28.6091, longitude: 76.9855 },
+      riskLevel: 'HIGH RISK',
+      riskScore: 74,
+      trend: 'up',
+      status: 'Needs Inspection',
+      lastInspection: '2023-12-28',
+      nextInspection: '2024-01-28',
+      priority: 2,
+      crackDetails: {
+        width: '2.4mm',
+        type: 'Corrosion-Induced Crack',
+        depth: '40mm',
+        length: '1.9m',
+        severity: 'High',
+        detectionDate: '2023-12-22'
+      },
+      color: '#FFEBEE',
+      textColor: '#C62828',
+      markerData: {
+        risk: 'high',
+        name: 'Najafgarh Water Treatment Facility'
+      },
+      analytics: {
+        severityHistory: [
+          { month: 'Jan 23', value: 48 },
+          { month: 'Apr 23', value: 52 },
+          { month: 'Jul 23', value: 60 },
+          { month: 'Oct 23', value: 68 },
+          { month: 'Jan 24', value: 74 },
+        ],
+        riskDistribution: [
+          { risk: 'Critical', value: 2, color: '#8B0000' },
+          { risk: 'High', value: 4, color: '#C62828' },
+          { risk: 'Medium', value: 3, color: '#EF6C00' },
+          { risk: 'Low', value: 2, color: '#2E7D32' },
+          { risk: 'Safe', value: 1, color: '#4CAF50' },
+        ],
+        monthlyData: [
+          { day: 'Jan', inspections: 5, issues: 3 },
+          { day: 'Feb', inspections: 6, issues: 4 },
+          { day: 'Mar', inspections: 7, issues: 5 },
+        ]
+      },
+      recommendation: 'Urgent corrosion treatment and structural reinforcement required.',
+      urgency: 'Immediate',
+      teamAssigned: 'Water Infrastructure Emergency Team'
+    }
   ];
 
-  // Statistics data
+  // Statistics data derived from unified data
   const statsCards = [
-    { title: 'Total Structures', value: '9', color: '#8B7355', icon: Grid3x3 },
-    { title: 'High Risk', value: '3', color: '#8B0000', icon: AlertTriangle },
-    { title: 'Medium Risk', value: '3', color: '#DAA520', icon: TrendingUp },
-    { title: 'Low Risk', value: '3', color: '#228B22', icon: TrendingDown },
+    { title: 'Total Structures', value: unifiedStructuresData.length.toString(), color: '#8B7355', icon: Grid3x3 },
+    { title: 'High Risk', value: unifiedStructuresData.filter(s => s.riskLevel === 'HIGH RISK').length.toString(), color: '#8B0000', icon: AlertTriangle },
+    { title: 'Medium Risk', value: unifiedStructuresData.filter(s => s.riskLevel === 'MEDIUM RISK').length.toString(), color: '#DAA520', icon: TrendingUp },
+    { title: 'Low Risk', value: unifiedStructuresData.filter(s => s.riskLevel === 'LOW RISK').length.toString(), color: '#228B22', icon: TrendingDown },
     { title: 'Inspections', value: '12', color: '#5D4037', icon: Eye },
   ];
 
-  // Map markers data - updated to include coordinates object
-  const mapMarkers = [
-    {
-      id: 1,
-      lat: 28.6139,
-      lng: 77.2090,
-      coordinates: { latitude: 28.6139, longitude: 77.2090 },
-      risk: 'high',
-      name: 'Connaught Place',
-      buildingId: '1'
-    },
-    {
-      id: 2,
-      lat: 28.7041,
-      lng: 77.1025,
-      coordinates: { latitude: 28.7041, longitude: 77.1025 },
-      risk: 'high',
-      name: 'Yamuna Expwy',
-      buildingId: '2'
-    },
-    {
-      id: 3,
-      lat: 28.6517,
-      lng: 77.1909,
-      coordinates: { latitude: 28.6517, longitude: 77.1909 },
-      risk: 'high',
-      name: 'Karol Bagh',
-      buildingId: '3'
-    },
-    {
-      id: 4,
-      lat: 28.5355,
-      lng: 77.2590,
-      coordinates: { latitude: 28.5355, longitude: 77.2590 },
-      risk: 'medium',
-      name: 'Ring Road South',
-      buildingId: '4'
-    },
-    {
-      id: 5,
-      lat: 28.5493,
-      lng: 77.1260,
-      coordinates: { latitude: 28.5493, longitude: 77.1260 },
-      risk: 'medium',
-      name: 'Mahipalpur',
-      buildingId: '5'
-    },
-    {
-      id: 6,
-      lat: 28.5925,
-      lng: 77.0486,
-      coordinates: { latitude: 28.5925, longitude: 77.0486 },
-      risk: 'medium',
-      name: 'Dwarka',
-      buildingId: '6'
-    },
-    {
-      id: 7,
-      lat: 28.5503,
-      lng: 77.2712,
-      coordinates: { latitude: 28.5503, longitude: 77.2712 },
-      risk: 'low',
-      name: 'Nehru Place',
-      buildingId: '7'
-    },
-    {
-      id: 8,
-      lat: 28.5318,
-      lng: 77.1429,
-      coordinates: { latitude: 28.5318, longitude: 77.1429 },
-      risk: 'low',
-      name: 'Vasant Kunj',
-      buildingId: '8'
-    },
-    {
-      id: 9,
-      lat: 28.5283,
-      lng: 77.2179,
-      coordinates: { latitude: 28.5283, longitude: 77.2179 },
-      risk: 'low',
-      name: 'Saket',
-      buildingId: '9'
-    },
-  ];
+  // Map markers derived from unified data
+  const mapMarkers = unifiedStructuresData.map(structure => ({
+    id: structure.id,
+    lat: structure.coordinates.latitude,
+    lng: structure.coordinates.longitude,
+    coordinates: structure.coordinates,
+    risk: structure.markerData.risk,
+    name: structure.markerData.name,
+    buildingId: structure.id
+  }));
 
   // Initial region for the map
   const initialRegion = {
@@ -281,20 +361,12 @@ const index = () => {
   }
 
   const handleViewDetails = (structure) => {
-    // Navigate to view.tsx with the structure data
+    // Navigate with the complete structure data
     router.push({
       pathname: './PlaceView',
       params: {
-        id: structure.id,
-        buildingName: structure.buildingName,
-        location: structure.location,
-        riskLevel: structure.riskLevel,
-        status: structure.status,
-        lastInspection: structure.lastInspection,
-        priority: structure.priority.toString(),
-        trend: structure.trend,
-        color: structure.color,
-        textColor: structure.textColor
+        // Pass the entire structure as JSON string
+        structureData: JSON.stringify(structure)
       }
     });
   };
@@ -388,65 +460,7 @@ const index = () => {
   );
 
   const MapModal = ({ showMapModal, setShowMapModal, handleViewDetails }) => {
-    // Add selectedMarker state inside MapModal
     const [selectedMarker, setSelectedMarker] = useState(null);
-
-    // Copy mapMarkers inside MapModal so it has access to it
-    const mapMarkers = [
-      {
-        id: 1,
-        lat: 28.6139,
-        lng: 77.2090,
-        coordinates: { latitude: 28.6139, longitude: 77.2090 },
-        risk: 'high',
-        name: 'Connaught Place Metro Pillar - 8',
-        buildingId: '1'
-      },
-      {
-        id: 2,
-        lat: 28.7041,
-        lng: 77.1025,
-        coordinates: { latitude: 28.7041, longitude: 77.1025 },
-        risk: 'high',
-        name: 'Yamuna Express way - Bridge 42 Pillar',
-        buildingId: '2'
-      },
-      {
-        id: 3,
-        lat: 28.6517,
-        lng: 77.1909,
-        coordinates: { latitude: 28.6517, longitude: 77.1909 },
-        risk: 'high',
-        name: 'Karol Bagh - Municipal Building C-12',
-        buildingId: '3'
-      },
-      {
-        id: 4,
-        lat: 28.5355,
-        lng: 77.2590,
-        coordinates: { latitude: 28.5355, longitude: 77.2590 },
-        risk: 'medium',
-        name: 'Ring Road South - Raftar Flyover Junction 7',
-        buildingId: '4'
-      },
-      {
-        id: 6,
-        lat: 28.5503,
-        lng: 77.2712,
-        coordinates: { latitude: 28.5503, longitude: 77.2712 },
-        risk: 'low',
-        name: 'Nehru Place - Metro Pillar M-156',
-        buildingId: '7'
-      },
-    ];
-
-    // Initial region for the map inside MapModal
-    const initialRegion = {
-      latitude: 28.6139,
-      longitude: 77.2090,
-      latitudeDelta: 0.1,
-      longitudeDelta: 0.1,
-    };
 
     return (
       <Modal
@@ -466,20 +480,14 @@ const index = () => {
 
             <View style={styles.mapContainer}>
               <View style={styles.mapSimulation}>
-                {/* Add MapView as background */}
                 <MapView
                   style={{ width: '100%', height: '100%', position: 'absolute' }}
                   provider={PROVIDER_GOOGLE}
                   initialRegion={initialRegion}
                   showsUserLocation={true}
                   showsMyLocationButton={true}
-                // scrollEnabled={false}
-                // zoomEnabled={false}
-                // pitchEnabled={false}
-                // rotateEnabled={false}
                 />
 
-                {/* Keep your existing markers on top */}
                 {mapMarkers.map((marker, index) => {
                   const row = Math.floor(index / 3);
                   const col = index % 3;
@@ -534,23 +542,6 @@ const index = () => {
                 ]}>
                   {selectedMarker.risk.toUpperCase()} RISK
                 </Text>
-                {/* <TouchableOpacity
-                  style={styles.viewDetailsBtn}
-                  onPress={() => {
-                    const structure = structuresData.find(s => s.id === selectedMarker.buildingId);
-                    if (structure) {
-                      setShowMapModal(false);
-                      handleViewDetails(structure);
-                    }
-                  }}
-                >
-                  <TouchableOpacity 
-                   style={styles.viewMoreBtn2}
-        onPress={() => handleViewDetails(item)}
-                  >
-                    <Text style={styles.viewDetailsText}>View Details</Text>
-                  </TouchableOpacity>
-                </TouchableOpacity> */}
               </View>
             )}
           </View>
@@ -643,7 +634,7 @@ const index = () => {
           </View>
 
           <View style={styles.structuresGrid}>
-            {structuresData.map((item) => (
+            {unifiedStructuresData.map((item) => (
               <StructureCard key={item.id} item={item} />
             ))}
           </View>

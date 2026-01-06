@@ -18,11 +18,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 const { width, height } = Dimensions.get('window');
 
+// API URL - replace with your actual backend URL
+const API_URL = 'http://192.168.1.7:5000/api/auth'; 
+
+
 export default function Auth() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [selectedRole, setSelectedRole] = useState(null);
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoginMode, setIsLoginMode] = useState(false); // false = signup, true = login
+  const [forgotPasswordMode, setForgotPasswordMode] = useState(false);
   
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -32,6 +40,8 @@ export default function Auth() {
   
   const [nameFocus, setNameFocus] = useState(false);
   const [emailFocus, setEmailFocus] = useState(false);
+  const [passwordFocus, setPasswordFocus] = useState(false);
+  const [confirmPasswordFocus, setConfirmPasswordFocus] = useState(false);
 
   useEffect(() => {
     // Entrance animation
@@ -69,7 +79,7 @@ export default function Auth() {
     ).start();
   }, []);
 
-  const handleRoleSelect = (role: string | React.SetStateAction<null>) => {
+  const handleRoleSelect = (role: string) => {
     setSelectedRole(role);
     // Role selection animation
     Animated.spring(buttonScale, {
@@ -87,8 +97,9 @@ export default function Auth() {
     });
   };
 
-  const handleSubmit = () => {
-    if (!name.trim() || !email.trim() || !selectedRole) {
+  // API Functions
+  const handleSignup = async () => {
+    if (!name.trim() || !email.trim() || !password || !selectedRole) {
       Alert.alert('Incomplete Information', 'Please fill all fields and select a role');
       return;
     }
@@ -100,35 +111,384 @@ export default function Auth() {
       return;
     }
 
+    if (password.length < 6) {
+      Alert.alert('Weak Password', 'Password must be at least 6 characters long');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      Alert.alert('Password Mismatch', 'Passwords do not match');
+      return;
+    }
+
     setIsLoading(true);
-    
-    // Button press animation
-    Animated.sequence([
-      Animated.timing(buttonScale, {
-        toValue: 0.95,
-        duration: 100,
-        useNativeDriver: true,
-      }),
-      Animated.timing(buttonScale, {
-        toValue: 1,
-        duration: 100,
-        useNativeDriver: true,
-      })
-    ]).start(() => {
-      // Navigate based on role
-      if (selectedRole === 'admin') {
-        router.push('/(admin)');
+
+    try {
+      // Map 'civilian' role to 'viewer' for the API
+      const apiUserType = selectedRole === 'civilian' ? 'viewer' : selectedRole;
+      
+      const response = await fetch(`${API_URL}/signup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          full_name: name,
+          email: email,
+          password: password,
+          user_type: apiUserType // This sends 'viewer' instead of 'civilian'
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        Alert.alert('Success', 'Registration successful! Please login.');
+        setIsLoginMode(true);
+        setPassword('');
+        setConfirmPassword('');
       } else {
-        router.push('/(civilian)');
+        Alert.alert('Registration Failed', data.message || 'An error occurred');
       }
+    } catch (error) {
+      Alert.alert('Error', 'Network error. Please check your connection.');
+      console.error('Signup error:', error);
+    } finally {
       setIsLoading(false);
-    });
+    }
+  };
+
+  const handleLogin = async () => {
+    if (!email.trim() || !password || !selectedRole) {
+      Alert.alert('Incomplete Information', 'Please fill all fields and select a role');
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      // Map 'civilian' role to 'viewer' for the API
+      const apiUserType = selectedRole === 'civilian' ? 'viewer' : selectedRole;
+      
+      const response = await fetch(`${API_URL}/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: email,
+          password: password,
+          user_type: apiUserType // This sends 'viewer' instead of 'civilian'
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        Alert.alert('Success', 'Login successful!');
+        // Store user data (you can use AsyncStorage or context here)
+        // Navigate based on role
+        if (selectedRole === 'admin') {
+          router.push('/(admin)');
+        } else {
+          router.push('/(civilian)'); // This stays 'civilian' for routing
+        }
+      } else {
+        Alert.alert('Login Failed', data.message || 'Invalid credentials');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Network error. Please check your connection.');
+      console.error('Login error:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      Alert.alert('Email Required', 'Please enter your email address');
+      return;
+    }
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      Alert.alert('Invalid Email', 'Please enter a valid email address');
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch(`${API_URL}/forgot-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        Alert.alert(
+          'Reset Link Sent',
+          'If an account exists with this email, you will receive a password reset link.'
+        );
+        setForgotPasswordMode(false);
+      } else {
+        Alert.alert('Error', data.message || 'Failed to send reset link');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Network error. Please check your connection.');
+      console.error('Forgot password error:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSubmit = () => {
+    if (forgotPasswordMode) {
+      handleForgotPassword();
+    } else if (isLoginMode) {
+      handleLogin();
+    } else {
+      handleSignup();
+    }
+  };
+
+  const toggleMode = () => {
+    setIsLoginMode(!isLoginMode);
+    setForgotPasswordMode(false);
+    // Reset form
+    setPassword('');
+    setConfirmPassword('');
   };
 
   const glowInterpolate = glowAnim.interpolate({
     inputRange: [0, 1],
     outputRange: ['0px', '15px']
   });
+
+  const renderFormHeader = () => {
+    if (forgotPasswordMode) {
+      return (
+        <View style={styles.formHeader}>
+          <MaterialCommunityIcons name="lock-reset" size={28} color="#D4AF37" />
+          <Text style={styles.formTitle}>Reset Password</Text>
+          <Text style={styles.formSubtitle}>Enter your email to receive a reset link</Text>
+        </View>
+      );
+    }
+    
+    return (
+      <View style={styles.formHeader}>
+        <MaterialCommunityIcons 
+          name={isLoginMode ? "login" : "shield-check"} 
+          size={28} 
+          color="#D4AF37" 
+        />
+        <Text style={styles.formTitle}>
+          {isLoginMode ? 'Welcome Back' : 'Begin Your Journey'}
+        </Text>
+        <Text style={styles.formSubtitle}>
+          {isLoginMode ? 'Secure infrastructure awaits' : 'Secure infrastructure starts with you'}
+        </Text>
+      </View>
+    );
+  };
+
+  const renderPasswordFields = () => {
+    if (forgotPasswordMode) return null;
+    
+    return (
+      <>
+        {/* Password Input */}
+        <View style={styles.inputContainer}>
+          <Ionicons 
+            name="lock-closed-outline" 
+            size={20} 
+            color={passwordFocus ? '#D4AF37' : '#8B7355'} 
+            style={styles.inputIcon}
+          />
+          <TextInput
+            style={[styles.input, passwordFocus && styles.inputFocused]}
+            placeholder="Password"
+            placeholderTextColor="#8B7355"
+            value={password}
+            onChangeText={setPassword}
+            onFocus={() => setPasswordFocus(true)}
+            onBlur={() => setPasswordFocus(false)}
+            secureTextEntry
+            autoCapitalize="none"
+          />
+          {passwordFocus && (
+            <Animated.View style={[styles.inputGlow, { opacity: glowAnim }]} />
+          )}
+        </View>
+
+        {/* Confirm Password Input (only for signup) */}
+        {!isLoginMode && !forgotPasswordMode && (
+          <View style={styles.inputContainer}>
+            <Ionicons 
+              name="lock-closed-outline" 
+              size={20} 
+              color={confirmPasswordFocus ? '#D4AF37' : '#8B7355'} 
+              style={styles.inputIcon}
+            />
+            <TextInput
+              style={[styles.input, confirmPasswordFocus && styles.inputFocused]}
+              placeholder="Confirm Password"
+              placeholderTextColor="#8B7355"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              onFocus={() => setConfirmPasswordFocus(true)}
+              onBlur={() => setConfirmPasswordFocus(false)}
+              secureTextEntry
+              autoCapitalize="none"
+            />
+            {confirmPasswordFocus && (
+              <Animated.View style={[styles.inputGlow, { opacity: glowAnim }]} />
+            )}
+          </View>
+        )}
+      </>
+    );
+  };
+
+  const renderRoleSelection = () => {
+    if (forgotPasswordMode) return null;
+    
+    return (
+      <View style={styles.roleSection}>
+        <Text style={styles.roleTitle}>Select Your Role</Text>
+        <Text style={styles.roleHint}>Choose how you'll interact with the platform</Text>
+        
+        <View style={styles.roleContainer}>
+          {/* Admin Role */}
+          <TouchableOpacity
+            style={[
+              styles.roleCard,
+              selectedRole === 'admin' && styles.roleCardSelected,
+              selectedRole === 'admin' && styles.roleCardAdmin
+            ]}
+            onPress={() => handleRoleSelect('admin')}
+            activeOpacity={0.8}
+          >
+            <LinearGradient
+              colors={selectedRole === 'admin' 
+                ? ['#D4AF37', '#B8860B'] 
+                : ['rgba(212, 175, 55, 0.1)', 'rgba(139, 115, 85, 0.05)']}
+              style={styles.roleIconGradient}
+            >
+              <FontAwesome5 
+                name="shield-alt" 
+                size={24} 
+                color={selectedRole === 'admin' ? '#2D1F15' : '#D4AF37'} 
+              />
+            </LinearGradient>
+            <View style={styles.roleTextContainer}>
+              <Text style={[
+                styles.roleName,
+                selectedRole === 'admin' && styles.roleNameSelected
+              ]}>
+                Administrator
+              </Text>
+              <Text style={styles.roleDescription}>
+                Analytics dashboard • Control panels • Infrastructure reports
+              </Text>
+            </View>
+            {selectedRole === 'admin' && (
+              <Ionicons name="checkmark-circle" size={24} color="#D4AF37" />
+            )}
+          </TouchableOpacity>
+
+          {/* Civilian Role */}
+          <TouchableOpacity
+            style={[
+              styles.roleCard,
+              selectedRole === 'civilian' && styles.roleCardSelected,
+              selectedRole === 'civilian' && styles.roleCardCivilian
+            ]}
+            onPress={() => handleRoleSelect('civilian')}
+            activeOpacity={0.8}
+          >
+            <LinearGradient
+              colors={selectedRole === 'civilian'
+                ? ['#D4AF37', '#B8860B']
+                : ['rgba(212, 175, 55, 0.1)', 'rgba(139, 115, 85, 0.05)']}
+              style={styles.roleIconGradient}
+            >
+              <FontAwesome5 
+                name="city" 
+                size={24} 
+                color={selectedRole === 'civilian' ? '#2D1F15' : '#D4AF37'} 
+              />
+            </LinearGradient>
+            <View style={styles.roleTextContainer}>
+              <Text style={[
+                styles.roleName,
+                selectedRole === 'civilian' && styles.roleNameSelected
+              ]}>
+                Civilian
+              </Text>
+              <Text style={styles.roleDescription}>
+                Report issues • View safety status • Receive alerts
+              </Text>
+            </View>
+            {selectedRole === 'civilian' && (
+              <Ionicons name="checkmark-circle" size={24} color="#D4AF37" />
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  };
+
+  const renderModeToggle = () => {
+    if (forgotPasswordMode) {
+      return (
+        <TouchableOpacity 
+          style={styles.modeToggleButton}
+          onPress={() => setForgotPasswordMode(false)}
+        >
+          <Text style={styles.modeToggleText}>
+            Back to {isLoginMode ? 'Login' : 'Signup'}
+          </Text>
+        </TouchableOpacity>
+      );
+    }
+    
+    return (
+      <>
+        <TouchableOpacity 
+          style={styles.modeToggleButton}
+          onPress={toggleMode}
+        >
+          <Text style={styles.modeToggleText}>
+            {isLoginMode ? "Don't have an account? Sign up" : "Already have an account? Log in"}
+          </Text>
+        </TouchableOpacity>
+        
+        {isLoginMode && (
+          <TouchableOpacity 
+            style={styles.forgotPasswordButton}
+            onPress={() => setForgotPasswordMode(true)}
+          >
+            <Text style={styles.forgotPasswordText}>
+              Forgot Password?
+            </Text>
+          </TouchableOpacity>
+        )}
+      </>
+    );
+  };
+
+  const getSubmitButtonText = () => {
+    if (forgotPasswordMode) return 'Send Reset Link';
+    if (isLoginMode) return 'Login to Dashboard';
+    return 'Create Account & Continue';
+  };
 
   return (
     <ScrollView style={styles.container}>
@@ -186,35 +546,32 @@ export default function Auth() {
 
             {/* Form Card */}
             <Animated.View style={styles.formCard}>
-              {/* Form Header */}
-              <View style={styles.formHeader}>
-                <MaterialCommunityIcons name="shield-check" size={28} color="#D4AF37" />
-                <Text style={styles.formTitle}>Begin Your Journey</Text>
-                <Text style={styles.formSubtitle}>Secure infrastructure starts with you</Text>
-              </View>
+              {renderFormHeader()}
 
-              {/* Name Input */}
-              <View style={styles.inputContainer}>
-                <Ionicons 
-                  name="person-outline" 
-                  size={20} 
-                  color={nameFocus ? '#D4AF37' : '#8B7355'} 
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  style={[styles.input, nameFocus && styles.inputFocused]}
-                  placeholder="Full Name"
-                  placeholderTextColor="#8B7355"
-                  value={name}
-                  onChangeText={setName}
-                  onFocus={() => setNameFocus(true)}
-                  onBlur={() => setNameFocus(false)}
-                  autoCapitalize="words"
-                />
-                {nameFocus && (
-                  <Animated.View style={[styles.inputGlow, { opacity: glowAnim }]} />
-                )}
-              </View>
+              {/* Name Input (not shown in login or forgot password modes) */}
+              {(!isLoginMode && !forgotPasswordMode) && (
+                <View style={styles.inputContainer}>
+                  <Ionicons 
+                    name="person-outline" 
+                    size={20} 
+                    color={nameFocus ? '#D4AF37' : '#8B7355'} 
+                    style={styles.inputIcon}
+                  />
+                  <TextInput
+                    style={[styles.input, nameFocus && styles.inputFocused]}
+                    placeholder="Full Name"
+                    placeholderTextColor="#8B7355"
+                    value={name}
+                    onChangeText={setName}
+                    onFocus={() => setNameFocus(true)}
+                    onBlur={() => setNameFocus(false)}
+                    autoCapitalize="words"
+                  />
+                  {nameFocus && (
+                    <Animated.View style={[styles.inputGlow, { opacity: glowAnim }]} />
+                  )}
+                </View>
+              )}
 
               {/* Email Input */}
               <View style={styles.inputContainer}>
@@ -240,88 +597,12 @@ export default function Auth() {
                 )}
               </View>
 
-              {/* Role Selection */}
-              <View style={styles.roleSection}>
-                <Text style={styles.roleTitle}>Select Your Role</Text>
-                <Text style={styles.roleHint}>Choose how you'll interact with the platform</Text>
-                
-                <View style={styles.roleContainer}>
-                  {/* Admin Role */}
-                  <TouchableOpacity
-                    style={[
-                      styles.roleCard,
-                      selectedRole === 'admin' && styles.roleCardSelected,
-                      selectedRole === 'admin' && styles.roleCardAdmin
-                    ]}
-                    onPress={() => handleRoleSelect('admin')}
-                    activeOpacity={0.8}
-                  >
-                    <LinearGradient
-                      colors={selectedRole === 'admin' 
-                        ? ['#D4AF37', '#B8860B'] 
-                        : ['rgba(212, 175, 55, 0.1)', 'rgba(139, 115, 85, 0.05)']}
-                      style={styles.roleIconGradient}
-                    >
-                      <FontAwesome5 
-                        name="shield-alt" 
-                        size={24} 
-                        color={selectedRole === 'admin' ? '#2D1F15' : '#D4AF37'} 
-                      />
-                    </LinearGradient>
-                    <View style={styles.roleTextContainer}>
-                      <Text style={[
-                        styles.roleName,
-                        selectedRole === 'admin' && styles.roleNameSelected
-                      ]}>
-                        Administrator
-                      </Text>
-                      <Text style={styles.roleDescription}>
-                        Analytics dashboard • Control panels • Infrastructure reports
-                      </Text>
-                    </View>
-                    {selectedRole === 'admin' && (
-                      <Ionicons name="checkmark-circle" size={24} color="#D4AF37" />
-                    )}
-                  </TouchableOpacity>
+              {renderPasswordFields()}
+              {renderRoleSelection()}
 
-                  {/* Civilian Role */}
-                  <TouchableOpacity
-                    style={[
-                      styles.roleCard,
-                      selectedRole === 'civilian' && styles.roleCardSelected,
-                      selectedRole === 'civilian' && styles.roleCardCivilian
-                    ]}
-                    onPress={() => handleRoleSelect('civilian')}
-                    activeOpacity={0.8}
-                  >
-                    <LinearGradient
-                      colors={selectedRole === 'civilian'
-                        ? ['#D4AF37', '#B8860B']
-                        : ['rgba(212, 175, 55, 0.1)', 'rgba(139, 115, 85, 0.05)']}
-                      style={styles.roleIconGradient}
-                    >
-                      <FontAwesome5 
-                        name="city" 
-                        size={24} 
-                        color={selectedRole === 'civilian' ? '#2D1F15' : '#D4AF37'} 
-                      />
-                    </LinearGradient>
-                    <View style={styles.roleTextContainer}>
-                      <Text style={[
-                        styles.roleName,
-                        selectedRole === 'civilian' && styles.roleNameSelected
-                      ]}>
-                        Civilian
-                      </Text>
-                      <Text style={styles.roleDescription}>
-                        Report issues • View safety status • Receive alerts
-                      </Text>
-                    </View>
-                    {selectedRole === 'civilian' && (
-                      <Ionicons name="checkmark-circle" size={24} color="#D4AF37" />
-                    )}
-                  </TouchableOpacity>
-                </View>
+              {/* Mode Toggle Buttons */}
+              <View style={styles.modeToggleContainer}>
+                {renderModeToggle()}
               </View>
 
               {/* Submit Button */}
@@ -342,7 +623,7 @@ export default function Auth() {
                       <Ionicons name="sync" size={24} color="#2D1F15" style={styles.loadingIcon} />
                     ) : (
                       <>
-                        <Text style={styles.submitButtonText}>Continue to Dashboard</Text>
+                        <Text style={styles.submitButtonText}>{getSubmitButtonText()}</Text>
                         <Ionicons name="arrow-forward" size={20} color="#2D1F15" />
                       </>
                     )}
@@ -362,12 +643,14 @@ export default function Auth() {
                 </TouchableOpacity>
               </Animated.View>
 
-              {/* Terms */}
-              <Text style={styles.termsText}>
-                By continuing, you agree to our{' '}
-                <Text style={styles.termsLink}>Terms of Service</Text> and{' '}
-                <Text style={styles.termsLink}>Privacy Policy</Text>
-              </Text>
+              {/* Terms (only shown for signup) */}
+              {!isLoginMode && !forgotPasswordMode && (
+                <Text style={styles.termsText}>
+                  By creating an account, you agree to our{' '}
+                  <Text style={styles.termsLink}>Terms of Service</Text> and{' '}
+                  <Text style={styles.termsLink}>Privacy Policy</Text>
+                </Text>
+              )}
             </Animated.View>
 
             {/* Footer */}
@@ -637,6 +920,28 @@ const styles = StyleSheet.create({
     color: '#8B7355',
     lineHeight: 16,
   },
+  modeToggleContainer: {
+    marginBottom: 24,
+  },
+  modeToggleButton: {
+    alignItems: 'center',
+    padding: 12,
+  },
+  modeToggleText: {
+    color: '#D4AF37',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  forgotPasswordButton: {
+    alignItems: 'center',
+    padding: 8,
+  },
+  forgotPasswordText: {
+    color: '#8B7355',
+    fontSize: 14,
+    fontWeight: '500',
+    textDecorationLine: 'underline',
+  },
   submitButton: {
     borderRadius: 18,
     overflow: 'hidden',
@@ -714,19 +1019,3 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 });
-
-
-// import { StyleSheet, Text, View } from 'react-native'
-// import React from 'react'
-
-// const auth = () => {
-//   return (
-//     <View>
-//       <Text>auth</Text>
-//     </View>
-//   )
-// }
-
-// export default auth
-
-// const styles = StyleSheet.create({})

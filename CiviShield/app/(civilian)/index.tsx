@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState , useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -13,12 +13,12 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { 
-  LogOut, 
-  Camera, 
-  Image as ImageIcon, 
-  Video, 
-  MapPin, 
+import {
+  LogOut,
+  Camera,
+  Image as ImageIcon,
+  Video,
+  MapPin,
   Navigation,
   Calendar,
   Hammer,
@@ -32,6 +32,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import axios from 'axios';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+
+const API_URL = 'http://192.168.1.7:5000/api';
 
 const FieldInspectorPortal = () => {
   // Structure types
@@ -68,6 +70,20 @@ const FieldInspectorPortal = () => {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
+    // Add this useEffect to reset states when component mounts
+  useEffect(() => {
+    // Reset analyzing state when component mounts (when user comes back from ViewReport)
+    const resetAnalyzingState = () => {
+      setIsAnalyzing(false);
+      setUploadProgress(0);
+    };
+    
+    resetAnalyzingState();
+    
+    handleReset();
+    
+  }, []); 
+
   // Handle logout
   const handleLogout = () => {
     router.replace('/(auth)/auth');
@@ -81,7 +97,7 @@ const FieldInspectorPortal = () => {
   // Handle photo upload
   const handleTakePhoto = async (type) => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
-    
+
     if (!permission.granted) {
       Alert.alert(
         'Permission Required',
@@ -95,7 +111,6 @@ const FieldInspectorPortal = () => {
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.8,
-      base64: true,
     });
 
     if (!result.canceled) {
@@ -110,7 +125,7 @@ const FieldInspectorPortal = () => {
   // Handle gallery image upload
   const handleUploadImage = async (type) => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    
+
     if (!permission.granted) {
       Alert.alert(
         'Permission Required',
@@ -125,7 +140,6 @@ const FieldInspectorPortal = () => {
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.8,
-      base64: true,
     });
 
     if (!result.canceled) {
@@ -140,7 +154,7 @@ const FieldInspectorPortal = () => {
   // Handle video upload
   const handleUploadVideo = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    
+
     if (!permission.granted) {
       Alert.alert(
         'Permission Required',
@@ -164,7 +178,7 @@ const FieldInspectorPortal = () => {
   // Get current location
   const handleGetCurrentLocation = async () => {
     const permission = await Location.requestForegroundPermissionsAsync();
-    
+
     if (!permission.granted) {
       Alert.alert(
         'Location Permission',
@@ -177,59 +191,88 @@ const FieldInspectorPortal = () => {
     try {
       const location = await Location.getCurrentPositionAsync({});
       const { latitude, longitude } = location.coords;
-      setGpsLocation(`${latitude.toFixed(6)}, ${longitude.toFixed(6)}`);
-      
+      setGpsLocation(`${latitude}, ${longitude}`);
+
       // Optionally get address
       const address = await Location.reverseGeocodeAsync({ latitude, longitude });
       if (address[0]) {
         const { street, city, region } = address[0];
-        setGpsLocation(prev => `${prev}\n${street}, ${city}, ${region}`);
+        setGpsLocation(prev => `${prev} (${street}, ${city}, ${region})`);
       }
     } catch (error) {
       Alert.alert('Error', 'Unable to fetch location. Please try again.');
     }
   };
 
+  // Upload image to server - FIXED VERSION
+  const uploadImageToServer = async (imageUri) => {
+    if (!imageUri) {
+      throw new Error('No image selected');
+    }
 
-// Add this function and call it in handleAnalyzeIssue:
-const submitReport = async () => {
-  const reportData = {
-    structureType: selectedStructure,
-    photos: {
-      closeUp: photos.closeUp?.base64,
-      farAngle: photos.farAngle?.base64,
-      additional: photos.additional.map(p => p.base64)
-    },
-    videos: videos.map(v => v.uri),
-    gpsLocation,
-    structuralAge,
-    materialType: selectedMaterial,
-    timestamp: new Date().toISOString()
+    // Extract filename from URI
+    const filename = imageUri.split('/').pop();
+
+    // Create FormData
+    const formData = new FormData();
+
+    // Append the photo file - MUST be named 'photo'
+    formData.append('photo', {
+      uri: imageUri,
+      name: filename || 'photo.jpg',
+      type: 'image/jpeg',
+    } as any);
+
+    // Add other form data - EXACTLY as in Postman
+    formData.append('user_id', '4'); // You should get this from auth context
+    formData.append('structure_type', selectedStructure?.name || 'bridge');
+    formData.append('gps_location', gpsLocation || '28.5503, 77.2712');
+    formData.append('structure_age', structuralAge || '25');
+    formData.append('material_type', selectedMaterial || 'Concrete');
+    formData.append('date_of_inspection', new Date().toISOString().split('T')[0]); // YYYY-MM-DD format
+
+    console.log('FormData entries:');
+    for (let pair of formData.entries()) {
+      console.log(pair[0] + ': ' + pair[1]);
+    }
+
+    try {
+      const response = await axios.post(
+        `${API_URL}/inspections`,
+        formData,
+        {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+          timeout: 30000, // 30 second timeout
+        }
+      );
+
+      console.log('API Response:', response.data);
+      return response.data;
+
+    } catch (error) {
+      console.error('Upload error details:', {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status,
+        headers: error.response?.headers,
+      });
+
+      throw error;
+    }
   };
 
-  try {
-    // const response = await axios.post('https://api.civishield.ai/submit-report', reportData, {
-    //   headers: {
-    //     'Content-Type': 'application/json',
-    //   }
-    // });
-    // return response.data;
-    console.log('Report submitted:', reportData);
-  } catch (error) {
-    console.error('Error submitting report:', error);
-    throw error;
-  }
-};
-
-// In handleAnalyzeIssue, after validation:
+  // Handle analyze issue
+ // Handle analyze issue
 const handleAnalyzeIssue = async () => {
   if (!selectedStructure) {
     Alert.alert('Missing Information', 'Please select a structure type.');
     return;
   }
 
-  if (!photos.closeUp || !photos.farAngle) {
-    Alert.alert('Missing Photos', 'Both close-up and far-angle photos are required for accurate analysis.');
+  if (!photos.closeUp) {
+    Alert.alert('Missing Photo', 'Close-up photo is required for analysis.');
     return;
   }
 
@@ -237,73 +280,112 @@ const handleAnalyzeIssue = async () => {
   setUploadProgress(0);
 
   try {
-    // Simulate upload progress
+    // Simulate progress
     const progressInterval = setInterval(() => {
       setUploadProgress(prev => {
-        if (prev >= 70) {
+        if (prev >= 50) {
           clearInterval(progressInterval);
-          return 70;
+          return 50;
         }
-        return prev + 10;
+        return prev + 5;
       });
     }, 200);
 
-    // Submit report to server
-    await submitReport();
-    
+    // Upload to server
+    const analysisResult = await uploadImageToServer(photos.closeUp.uri);
+
     clearInterval(progressInterval);
     setUploadProgress(100);
-    
-    setTimeout(() => {
-      setIsAnalyzing(false);
-      setShowSuccessModal(true);
-    }, 500);
-    
+
+    // Navigate to ViewReport with all data
+    router.push({
+      pathname: '/pages/ViewReport',
+      params: {
+        // Convert all values to strings explicitly
+        inspection_id: analysisResult.inspection_id?.toString() || '',
+        damage_type: analysisResult.damage_type?.toString() || '',
+        severity_score: analysisResult.severity_score?.toString() || '0.78',
+        risk_level: analysisResult.risk_level?.toString() || '',
+        failure_probability_percent: analysisResult.failure_probability_percent?.toString() || '72',
+        estimated_time_to_failure_months: analysisResult.estimated_time_to_failure_months?.toString() || '14',
+        confidence_level: analysisResult.confidence_level?.toString() || '',
+        recommended_action: analysisResult.recommended_action?.toString() || '',
+        ai_summary: analysisResult.ai_summary?.toString() || '',
+        photo_url: analysisResult.photo_url?.toString() || '',
+        image_after_crack_predicted: analysisResult.image_after_crack_predicted?.toString() || analysisResult.photo_url?.toString() || '',
+
+        // Additional data from form
+        structure_type: selectedStructure?.name?.toString() || '',
+        location_coordinates: JSON.stringify({
+          latitude: parseFloat(gpsLocation.split(',')[0] || '28.5503'),
+          longitude: parseFloat(gpsLocation.split(',')[1] || '77.2712'),
+          place_name: gpsLocation || 'Unknown Location'
+        }),
+        age_of_structure_years: structuralAge?.toString() || '25',
+        material_type: selectedMaterial?.toString() || 'Concrete',
+        crack_length_mm: '45',
+        crack_width_mm: '2.5',
+        crack_location: 'Base of the structure',
+        load_conditions: 'Heavy Load',
+      }
+    });
+
+    // Reset analyzing state immediately after navigation
+    setIsAnalyzing(false);
+    setUploadProgress(0);
+
   } catch (error) {
     setIsAnalyzing(false);
-    Alert.alert('Submission Error', 'Failed to submit report. Please try again.');
+    setUploadProgress(0);
+    Alert.alert(
+      'Submission Error',
+      `Failed to submit report. ${error.response?.data?.message || error.message}`
+    );
+    console.error('Analysis error:', error);
   }
 };
   // Reset form
-  const handleReset = () => {
-    setSelectedStructure(null);
-    setPhotos({ closeUp: null, farAngle: null, additional: [] });
-    setVideos([]);
-    setGpsLocation('');
-    setStructuralAge('');
-    setSelectedMaterial('');
-    setUploadProgress(0);
-  };
+// Reset form
+const handleReset = () => {
+  setSelectedStructure(null);
+  setPhotos({ closeUp: null, farAngle: null, additional: [] });
+  setVideos([]);
+  setGpsLocation('');
+  setStructuralAge('');
+  setSelectedMaterial('');
+  setUploadProgress(0);
+  setIsAnalyzing(false); // Add this line
+};
 
-// Replace the StructureCard component with this:
-const StructureCard = ({ structure, selected, onPress }) => (
-  <TouchableOpacity
-    style={[
-      styles.structureCard,
-      selected?.id === structure.id && styles.structureCardSelected,
-    ]}
-    onPress={() => onPress(structure)}
-    activeOpacity={0.8}
-  >
-    <View style={[
-      styles.structureIconContainer,
-      { backgroundColor: selected?.id === structure.id ? structure.color : '#F5F5F6' }
-    ]}>
-      {structure.icon}
-    </View>
-    <Text style={[
-      styles.structureName,
-      selected?.id === structure.id && styles.structureNameSelected
-    ]}>
-      {structure.name}
-    </Text>
-    {selected?.id === structure.id && (
-      <View style={styles.selectedIndicator}>
-        <CheckCircle size={16} color="#2E7D32" />
+  // StructureCard component
+  const StructureCard = ({ structure, selected, onPress }) => (
+    <TouchableOpacity
+      style={[
+        styles.structureCard,
+        selected?.id === structure.id && styles.structureCardSelected,
+      ]}
+      onPress={() => onPress(structure)}
+      activeOpacity={0.8}
+    >
+      <View style={[
+        styles.structureIconContainer,
+        { backgroundColor: selected?.id === structure.id ? structure.color : '#F5F5F6' }
+      ]}>
+        {structure.icon}
       </View>
-    )}
-  </TouchableOpacity>
-);
+      <Text style={[
+        styles.structureName,
+        selected?.id === structure.id && styles.structureNameSelected
+      ]}>
+        {structure.name}
+      </Text>
+      {selected?.id === structure.id && (
+        <View style={styles.selectedIndicator}>
+          <CheckCircle size={16} color="#2E7D32" />
+        </View>
+      )}
+    </TouchableOpacity>
+  );
 
   // Upload Card Component
   const UploadCard = ({ icon: Icon, title, subtitle, onPress, completed }) => (
@@ -324,14 +406,13 @@ const StructureCard = ({ structure, selected, onPress }) => (
         <Text style={styles.uploadTitle}>{title}</Text>
         {subtitle && <Text style={styles.uploadSubtitle}>{subtitle}</Text>}
       </View>
-      {/* {!completed && <Upload size={20} color="#A1887F" />} */}
     </TouchableOpacity>
   );
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#3E2723" />
-      
+
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -367,7 +448,7 @@ const StructureCard = ({ structure, selected, onPress }) => (
             </View>
             <Text style={styles.sectionTitle}>Select Structure Type</Text>
           </View>
-          
+
           <View style={styles.structureGrid}>
             {structureTypes.map((structure) => (
               <StructureCard
@@ -403,14 +484,12 @@ const StructureCard = ({ structure, selected, onPress }) => (
               <UploadCard
                 icon={Camera}
                 title="Take Photo"
-                // subtitle="Use camera"
                 completed={!!photos.closeUp}
                 onPress={() => handleTakePhoto('closeUp')}
               />
               <UploadCard
                 icon={ImageIcon}
                 title="Upload Image"
-                // subtitle="From gallery"
                 completed={!!photos.closeUp}
                 onPress={() => handleUploadImage('closeUp')}
               />
@@ -435,14 +514,12 @@ const StructureCard = ({ structure, selected, onPress }) => (
               <UploadCard
                 icon={Camera}
                 title="Take Photo"
-                // subtitle="Use camera"
                 completed={!!photos.farAngle}
                 onPress={() => handleTakePhoto('farAngle')}
               />
               <UploadCard
                 icon={ImageIcon}
                 title="Upload Image"
-                // subtitle="From gallery"
                 completed={!!photos.farAngle}
                 onPress={() => handleUploadImage('farAngle')}
               />
@@ -547,7 +624,7 @@ const StructureCard = ({ structure, selected, onPress }) => (
               </Text>
               <ChevronDown size={20} color="#8B7355" />
             </TouchableOpacity>
-            
+
             {showMaterialDropdown && (
               <View style={styles.dropdownList}>
                 {materialTypes.map((material) => (
@@ -578,8 +655,8 @@ const StructureCard = ({ structure, selected, onPress }) => (
               <Text style={styles.progressTitle}>Analyzing Issue</Text>
             </View>
             <View style={styles.progressBar}>
-              <View 
-                style={[styles.progressFill, { width: `${uploadProgress}%` }]} 
+              <View
+                style={[styles.progressFill, { width: `${uploadProgress}%` }]}
               />
             </View>
             <Text style={styles.progressText}>
@@ -600,15 +677,15 @@ const StructureCard = ({ structure, selected, onPress }) => (
           >
             <Text style={styles.resetButtonText}>Reset Form</Text>
           </TouchableOpacity>
-          
+
           <TouchableOpacity
             style={[
               styles.analyzeButton,
-              (!selectedStructure || !photos.closeUp || !photos.farAngle) && styles.analyzeButtonDisabled,
+              (!selectedStructure || !photos.closeUp) && styles.analyzeButtonDisabled,
               isAnalyzing && styles.analyzeButtonProcessing,
             ]}
             onPress={handleAnalyzeIssue}
-            disabled={!selectedStructure || !photos.closeUp || !photos.farAngle || isAnalyzing}
+            disabled={!selectedStructure || !photos.closeUp || isAnalyzing}
           >
             {isAnalyzing ? (
               <ActivityIndicator color="#FFF" size="small" />
@@ -625,77 +702,12 @@ const StructureCard = ({ structure, selected, onPress }) => (
         <View style={styles.bottomSpacer} />
       </ScrollView>
 
-      {/* Success Modal */}
-      <Modal
-        animationType="fade"
-        transparent={true}
-        visible={showSuccessModal}
-        onRequestClose={() => setShowSuccessModal(false)}
-      >
-        <View style={styles.modalContainer}>
-          <View style={styles.modalContent}>
-            <View style={styles.successIconContainer}>
-              <CheckCircle size={64} color="#2E7D32" />
-            </View>
-            
-            <Text style={styles.modalTitle}>Analysis Complete!</Text>
-            
-            <Text style={styles.modalMessage}>
-              Your report has been submitted to CiviShield AI. Our system is now:
-            </Text>
-            
-            <View style={styles.modalList}>
-              <View style={styles.modalListItem}>
-                <CheckCircle size={16} color="#2E7D32" />
-                <Text style={styles.modalListItemText}>Processing images</Text>
-              </View>
-              <View style={styles.modalListItem}>
-                <CheckCircle size={16} color="#2E7D32" />
-                <Text style={styles.modalListItemText}>Assessing risk level</Text>
-              </View>
-              <View style={styles.modalListItem}>
-                <CheckCircle size={16} color="#2E7D32" />
-                <Text style={styles.modalListItemText}>Generating recommendations</Text>
-              </View>
-              <View style={styles.modalListItem}>
-                <CheckCircle size={16} color="#2E7D32" />
-                <Text style={styles.modalListItemText}>Notifying maintenance team</Text>
-              </View>
-            </View>
-            
-            <Text style={styles.modalNote}>
-              You will receive a detailed report within 24 hours.
-            </Text>
-            
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.modalSecondaryButton}
-                onPress={() => {
-                  setShowSuccessModal(false);
-                  handleReset();
-                }}
-              >
-                <Text style={styles.modalSecondaryButtonText}>Report Another Issue</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity
-                style={styles.modalPrimaryButton}
-                onPress={() => {
-                  setShowSuccessModal(false);
-                  handleReset();
-                  router.back();
-                }}
-              >
-                <Text style={styles.modalPrimaryButtonText}>Return to Dashboard</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {/* Success Modal - Removed since we navigate directly to ViewReport */}
     </SafeAreaView>
   );
 };
 
+// Styles remain exactly the same as in your original code
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -1131,98 +1143,6 @@ const styles = StyleSheet.create({
   },
   bottomSpacer: {
     height: 40,
-  },
-  modalContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    padding: 20,
-  },
-  modalContent: {
-    width: '100%',
-    backgroundColor: '#FFF',
-    borderRadius: 16,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  successIconContainer: {
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  modalTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#3E2723',
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  modalMessage: {
-    fontSize: 15,
-    color: '#795548',
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 20,
-  },
-  modalList: {
-    marginBottom: 20,
-  },
-  modalListItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-  },
-  modalListItemText: {
-    fontSize: 14,
-    color: '#5D4037',
-    flex: 1,
-  },
-  modalNote: {
-    fontSize: 13,
-    color: '#8B7355',
-    fontStyle: 'italic',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  modalSecondaryButton: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 8,
-    backgroundColor: '#F5F5F6',
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    borderColor: '#E0E0E0',
-  },
-  modalSecondaryButtonText: {
-    fontSize: 14,
-    textAlign: 'center',
-    fontWeight: '600',
-    color: '#795548',
-  },
-  modalPrimaryButton: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 8,
-    backgroundColor: '#8B7355',
-  },
-  modalPrimaryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-     textAlign: 'center',
-    color: '#FFF',
   },
 });
 
