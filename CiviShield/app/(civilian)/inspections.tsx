@@ -8,14 +8,15 @@ import {
   StatusBar,
   Dimensions,
 } from 'react-native';
-import { 
-  LogOut, 
-  MapPin, 
-  Clock, 
+import {
+  LogOut,
+  MapPin,
+  Clock,
   AlertTriangle,
   CheckCircle,
   ChevronRight,
   Shield,
+  Bell,
   BarChart3,
   PieChart,
   Calendar,
@@ -25,10 +26,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import NotificationModal from '@/components/NotficationModal';
 
 const { width, height } = Dimensions.get('window');
 
 const Inspections = () => {
+
+  const [notificationsVisible, setNotificationsVisible] = useState(false);
+
   // Sample data for pie chart
   const riskDistribution = [
     { category: 'High Risk', value: 12, color: '#C62828' },
@@ -139,7 +144,7 @@ const Inspections = () => {
   };
 
   const getRiskColor = (riskLevel) => {
-    switch(riskLevel) {
+    switch (riskLevel) {
       case 'HIGH':
         return '#C62828';
       case 'MEDIUM':
@@ -152,7 +157,7 @@ const Inspections = () => {
   };
 
   const getRiskBackground = (riskLevel) => {
-    switch(riskLevel) {
+    switch (riskLevel) {
       case 'HIGH':
         return '#FFEBEE';
       case 'MEDIUM':
@@ -165,7 +170,7 @@ const Inspections = () => {
   };
 
   const getStructureIcon = (type) => {
-    switch(type.toLowerCase()) {
+    switch (type.toLowerCase()) {
       case 'road':
         return <MaterialCommunityIcons name="road" size={16} color="#8B7355" />;
       case 'bridge':
@@ -178,6 +183,16 @@ const Inspections = () => {
         return <MaterialCommunityIcons name="help-circle" size={16} color="#8B7355" />;
     }
   };
+
+  const handleNotificationPress = () => {
+    setNotificationsVisible(!notificationsVisible);
+  };
+
+  if (notificationsVisible) {
+    return (
+      <NotificationModal visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} />
+    );
+  }
 
   const InspectionCard = ({ inspection }) => (
     <View style={styles.inspectionCard}>
@@ -215,7 +230,7 @@ const Inspections = () => {
         </View>
       </View>
 
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.viewRecordButton}
         onPress={() => handleViewFullRecord(inspection)}
       >
@@ -228,7 +243,7 @@ const Inspections = () => {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#3E2723" />
-      
+
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -240,10 +255,20 @@ const Inspections = () => {
             </View>
           </View>
         </View>
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <LogOut size={20} color="#D7CCC8" />
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
+        <View style={styles.headerRight}>
+
+          <TouchableOpacity
+            style={styles.notificationBtn}
+            onPress={handleNotificationPress}
+          >
+            <Bell size={24} color="#D7CCC8" />
+            <View style={styles.notificationBadge} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+            <LogOut size={20} color="#D7CCC8" />
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
@@ -300,14 +325,14 @@ const Inspections = () => {
                   {reportingFrequency.map((item, index) => (
                     <View key={index} style={styles.barChartItem}>
                       <View style={styles.barContainer}>
-                        <View 
+                        <View
                           style={[
-                            styles.bar, 
-                            { 
+                            styles.bar,
+                            {
                               height: item.reports * 12,
                               backgroundColor: index === 4 ? '#DAA520' : '#8B7355'
                             }
-                          ]} 
+                          ]}
                         />
                       </View>
                       <Text style={styles.barLabel}>{item.day}</Text>
@@ -421,6 +446,24 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 5,
+  },
+    headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  notificationBtn: {
+    position: 'relative',
+    padding: 8,
+  },
+  notificationBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF5350',
   },
   headerLeft: {
     flex: 1,

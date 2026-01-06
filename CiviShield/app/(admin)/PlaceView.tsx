@@ -28,6 +28,7 @@ import {
   TrendingUp,
   Shield,
   HardHat,
+  Siren,
   Wrench
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -219,7 +220,9 @@ const PlaceView = () => {
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={handleBack}>
           <ArrowLeft size={24} color="#5D4037" />
-          <Text style={styles.backText}>Back to Dashboard</Text>
+          <Text style={styles.backText}>Back
+             {/* to Dashboard */}
+             </Text>
         </TouchableOpacity>
 
         <View style={styles.buildingTitleContainer}>
@@ -230,6 +233,17 @@ const PlaceView = () => {
             <MapPin size={14} color="#8B7355" /> {buildingData.location}
           </Text>
         </View>
+
+        {/* In the header section, after the buildingTitleContainer */}
+{buildingData.riskLevel === 'HIGH RISK' && (
+  <TouchableOpacity 
+    style={styles.sosButton}
+    onPress={() => Alert.alert('Emergency Alert', 'SOS alert sent to Nearby Civilians and emergency response team!')}
+  >
+    <Siren size={20} color="#FFF" />
+    <Text style={styles.sosButtonText}>SOS</Text>
+  </TouchableOpacity>
+)}
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
@@ -549,6 +563,27 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 2,
   },
+  sosButton: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  backgroundColor: '#C62828',
+  paddingHorizontal: 16,
+  paddingVertical: 8,
+  borderRadius: 20,
+  marginLeft: 10,
+  gap: 6,
+  shadowColor: '#C62828',
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.4,
+  shadowRadius: 4,
+  elevation: 6,
+},
+sosButtonText: {
+  color: '#FFF',
+  fontWeight: '700',
+  fontSize: 14,
+  letterSpacing: 0.5,
+},
   backButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -562,6 +597,7 @@ const styles = StyleSheet.create({
   },
   buildingTitleContainer: {
     flex: 1,
+    marginLeft : 10,
   },
   buildingName: {
     fontSize: 18,

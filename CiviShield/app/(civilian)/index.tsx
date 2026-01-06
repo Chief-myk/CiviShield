@@ -1,4 +1,4 @@
-import React, { useState , useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -24,6 +24,7 @@ import {
   Hammer,
   CheckCircle,
   ChevronDown,
+  Bell,
   Shield,
   AlertTriangle,
   Upload,
@@ -32,6 +33,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import axios from 'axios';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import NotificationModal from '@/components/NotficationModal';
 
 const API_URL = 'http://192.168.1.7:5000/api';
 
@@ -69,20 +71,20 @@ const FieldInspectorPortal = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-
-    // Add this useEffect to reset states when component mounts
+  const [notificationsVisible, setNotificationsVisible] = useState(false);
+  // Add this useEffect to reset states when component mounts
   useEffect(() => {
     // Reset analyzing state when component mounts (when user comes back from ViewReport)
     const resetAnalyzingState = () => {
       setIsAnalyzing(false);
       setUploadProgress(0);
     };
-    
+
     resetAnalyzingState();
-    
+
     handleReset();
-    
-  }, []); 
+
+  }, []);
 
   // Handle logout
   const handleLogout = () => {
@@ -224,7 +226,7 @@ const FieldInspectorPortal = () => {
     } as any);
 
     // Add other form data - EXACTLY as in Postman
-    formData.append('user_id', '4'); // You should get this from auth context
+    formData.append('user_id', '6'); // You should get this from auth context
     formData.append('structure_type', selectedStructure?.name || 'bridge');
     formData.append('gps_location', gpsLocation || '28.5503, 77.2712');
     formData.append('structure_age', structuralAge || '25');
@@ -264,98 +266,107 @@ const FieldInspectorPortal = () => {
   };
 
   // Handle analyze issue
- // Handle analyze issue
-const handleAnalyzeIssue = async () => {
-  if (!selectedStructure) {
-    Alert.alert('Missing Information', 'Please select a structure type.');
-    return;
-  }
+  // Handle analyze issue
+  const handleAnalyzeIssue = async () => {
+    if (!selectedStructure) {
+      Alert.alert('Missing Information', 'Please select a structure type.');
+      return;
+    }
 
-  if (!photos.closeUp) {
-    Alert.alert('Missing Photo', 'Close-up photo is required for analysis.');
-    return;
-  }
+    if (!photos.closeUp) {
+      Alert.alert('Missing Photo', 'Close-up photo is required for analysis.');
+      return;
+    }
 
-  setIsAnalyzing(true);
-  setUploadProgress(0);
+    setIsAnalyzing(true);
+    setUploadProgress(0);
 
-  try {
-    // Simulate progress
-    const progressInterval = setInterval(() => {
-      setUploadProgress(prev => {
-        if (prev >= 50) {
-          clearInterval(progressInterval);
-          return 50;
+    try {
+      // Simulate progress
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => {
+          if (prev >= 50) {
+            clearInterval(progressInterval);
+            return 50;
+          }
+          return prev + 5;
+        });
+      }, 200);
+
+      // Upload to server
+      const analysisResult = await uploadImageToServer(photos.closeUp.uri);
+
+      clearInterval(progressInterval);
+      setUploadProgress(100);
+
+      // Navigate to ViewReport with all data
+      router.push({
+        pathname: '/pages/ViewReport',
+        params: {
+          // Convert all values to strings explicitly
+          inspection_id: analysisResult.inspection_id?.toString() || '',
+          damage_type: analysisResult.damage_type?.toString() || '',
+          severity_score: analysisResult.severity_score?.toString() || '0.78',
+          risk_level: analysisResult.risk_level?.toString() || '',
+          failure_probability_percent: analysisResult.failure_probability_percent?.toString() || '72',
+          estimated_time_to_failure_months: analysisResult.estimated_time_to_failure_months?.toString() || '14',
+          confidence_level: analysisResult.confidence_level?.toString() || '',
+          recommended_action: analysisResult.recommended_action?.toString() || '',
+          ai_summary: analysisResult.ai_summary?.toString() || '',
+          photo_url: analysisResult.photo_url?.toString() || '',
+          image_after_crack_predicted: analysisResult.image_after_crack_predicted?.toString() || analysisResult.photo_url?.toString() || '',
+
+          // Additional data from form
+          structure_type: selectedStructure?.name?.toString() || '',
+          location_coordinates: JSON.stringify({
+            latitude: parseFloat(gpsLocation.split(',')[0] || '28.5503'),
+            longitude: parseFloat(gpsLocation.split(',')[1] || '77.2712'),
+            place_name: gpsLocation || 'Unknown Location'
+          }),
+          age_of_structure_years: structuralAge?.toString() || '25',
+          material_type: selectedMaterial?.toString() || 'Concrete',
+          crack_length_mm: '45',
+          crack_width_mm: '2.5',
+          crack_location: 'Base of the structure',
+          load_conditions: 'Heavy Load',
         }
-        return prev + 5;
       });
-    }, 200);
 
-    // Upload to server
-    const analysisResult = await uploadImageToServer(photos.closeUp.uri);
+      // Reset analyzing state immediately after navigation
+      setIsAnalyzing(false);
+      setUploadProgress(0);
 
-    clearInterval(progressInterval);
-    setUploadProgress(100);
+    } catch (error) {
+      setIsAnalyzing(false);
+      setUploadProgress(0);
+      Alert.alert(
+        'Submission Error',
+        `Failed to submit report. ${error.response?.data?.message || error.message}`
+      );
+      console.error('Analysis error:', error);
+    }
+  };
 
-    // Navigate to ViewReport with all data
-    router.push({
-      pathname: '/pages/ViewReport',
-      params: {
-        // Convert all values to strings explicitly
-        inspection_id: analysisResult.inspection_id?.toString() || '',
-        damage_type: analysisResult.damage_type?.toString() || '',
-        severity_score: analysisResult.severity_score?.toString() || '0.78',
-        risk_level: analysisResult.risk_level?.toString() || '',
-        failure_probability_percent: analysisResult.failure_probability_percent?.toString() || '72',
-        estimated_time_to_failure_months: analysisResult.estimated_time_to_failure_months?.toString() || '14',
-        confidence_level: analysisResult.confidence_level?.toString() || '',
-        recommended_action: analysisResult.recommended_action?.toString() || '',
-        ai_summary: analysisResult.ai_summary?.toString() || '',
-        photo_url: analysisResult.photo_url?.toString() || '',
-        image_after_crack_predicted: analysisResult.image_after_crack_predicted?.toString() || analysisResult.photo_url?.toString() || '',
+  const handleNotificationPress = () => {
+    setNotificationsVisible(!notificationsVisible);
+  };
 
-        // Additional data from form
-        structure_type: selectedStructure?.name?.toString() || '',
-        location_coordinates: JSON.stringify({
-          latitude: parseFloat(gpsLocation.split(',')[0] || '28.5503'),
-          longitude: parseFloat(gpsLocation.split(',')[1] || '77.2712'),
-          place_name: gpsLocation || 'Unknown Location'
-        }),
-        age_of_structure_years: structuralAge?.toString() || '25',
-        material_type: selectedMaterial?.toString() || 'Concrete',
-        crack_length_mm: '45',
-        crack_width_mm: '2.5',
-        crack_location: 'Base of the structure',
-        load_conditions: 'Heavy Load',
-      }
-    });
-
-    // Reset analyzing state immediately after navigation
-    setIsAnalyzing(false);
-    setUploadProgress(0);
-
-  } catch (error) {
-    setIsAnalyzing(false);
-    setUploadProgress(0);
-    Alert.alert(
-      'Submission Error',
-      `Failed to submit report. ${error.response?.data?.message || error.message}`
+  if (notificationsVisible) {
+    return (
+      <NotificationModal visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} />
     );
-    console.error('Analysis error:', error);
   }
-};
   // Reset form
-// Reset form
-const handleReset = () => {
-  setSelectedStructure(null);
-  setPhotos({ closeUp: null, farAngle: null, additional: [] });
-  setVideos([]);
-  setGpsLocation('');
-  setStructuralAge('');
-  setSelectedMaterial('');
-  setUploadProgress(0);
-  setIsAnalyzing(false); // Add this line
-};
+  const handleReset = () => {
+    setSelectedStructure(null);
+    setPhotos({ closeUp: null, farAngle: null, additional: [] });
+    setVideos([]);
+    setGpsLocation('');
+    setStructuralAge('');
+    setSelectedMaterial('');
+    setUploadProgress(0);
+    setIsAnalyzing(false); // Add this line
+  };
 
   // StructureCard component
   const StructureCard = ({ structure, selected, onPress }) => (
@@ -424,10 +435,23 @@ const handleReset = () => {
             </View>
           </View>
         </View>
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <LogOut size={20} color="#D7CCC8" />
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
+        <View style={styles.headerRight}>
+
+          <TouchableOpacity
+            style={styles.notificationBtn}
+            onPress={handleNotificationPress}
+          >
+            <Bell size={24} color="#D7CCC8" />
+            <View style={styles.notificationBadge} />
+          </TouchableOpacity>
+
+
+          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+            <LogOut size={20} color="#D7CCC8" />
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        </View>
+
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
@@ -712,6 +736,24 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F5F6',
+  },
+    headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  notificationBtn: {
+    position: 'relative',
+    padding: 8,
+  },
+  notificationBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF5350',
   },
   header: {
     flexDirection: 'row',
